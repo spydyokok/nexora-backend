@@ -7,6 +7,9 @@ import MongoStore from "connect-mongo";
 
 dotenv.config();
 
+console.log("Current folder:", process.cwd());
+console.log("Secret loaded:", Boolean(process.env.SESSION_SECRET));
+
 if (!process.env.SESSION_SECRET) {
     throw new Error("SESSION_SECRET missing");
 }
@@ -15,6 +18,8 @@ const app = express();
 
 app.use(express.json());
 
+
+// Its a middleware
 app.use(
     session({
         name: "nexora.sid",

@@ -1,6 +1,6 @@
 import argon2 from "argon2";
 import validator from "validator";
-import User from "./models/User.js";
+import User from "../models/User.js";
 
 export async function register(req, res) {
   const { name, email, password } = req.body ?? {};
@@ -40,6 +40,7 @@ export async function register(req, res) {
   }
 
   try {
+    //// Wait for model initialization and automatic index creation, including the unique email index.
     await User.init();
 
     const existingUser = await User.exists({ email: cleanEmail });
@@ -177,4 +178,14 @@ export async function login(req, res) {
       message: "Could not log in. Please try again.",
     });
   }
+}
+
+export function me(req, res) {
+  return res.status(200).json({
+    user: {
+      id: req.user.id,
+      name: req.user.name,
+      email: req.user.email,
+    },
+  });
 }
