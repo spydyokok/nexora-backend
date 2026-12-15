@@ -21,6 +21,7 @@ export async function requireAuth(req, res, next) {
 
         // Pass control to the next middleware or route handler.ex (requireAuth,me) it passes to /me.
         next();
+
     } catch (error) {
         console.error("Authentication failed:", error.name);
 

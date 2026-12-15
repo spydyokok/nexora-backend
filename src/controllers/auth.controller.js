@@ -1,6 +1,7 @@
 import argon2 from "argon2";
 import validator from "validator";
 import User from "../models/User.js";
+import { randomBytes } from "node:crypto";
 
 export async function register(req, res) {
   const { name, email, password } = req.body ?? {};
@@ -117,27 +118,6 @@ export async function login(req, res) {
     });
   }
 
-  // Making new sessions
-  await new Promise((resolve, reject) => {
-    req.session.regenerate((error) => {
-      if (error) return reject(error);
-      resolve();
-    });
-  });
-
-
-  // storing loged-in users id ,  we can also change its name to req.session.loginusersid
-  req.session.userId = user.id;
-
-
-  // Saving current session
-  await new Promise((resolve, reject) => {
-    req.session.save((error) => {
-      if (error) return reject(error);
-      resolve();
-    });
-  });
-
 
   try {
     const user = await User.findOne({
@@ -162,9 +142,32 @@ export async function login(req, res) {
     }
 
 
+    // Making new sessions
+    await new Promise((resolve, reject) => {
+      req.session.regenerate((error) => {
+        if (error) return reject(error);
+        resolve();
+      });
+    });
+
+
+    // storing loged-in users id ,  we can also change its name to req.session.loginusersid
+    req.session.userId = user.id;
+
+
+
+    // // Save the session with the new CSRF token.
+    await new Promise((resolve, reject) => {
+      req.session.csrfToken = randomBytes(32).toString("hex");
+      req.session.save((error) => {
+        if (error) return reject(error);
+        resolve();
+      });
+    });
 
     return res.status(200).json({
       message: "Email and password verified.",
+      csrfToken: req.session.csrfToken,
       user: {
         id: user.id,
         name: user.name,
@@ -187,5 +190,50 @@ export function me(req, res) {
       name: req.user.name,
       email: req.user.email,
     },
+  });
+}
+
+export function logout(req, res) {
+  req.session.destroy((error) => {
+    if (error) {
+      return res.status(500).json({
+        message: "Could not log out. Please try again.",
+      });
+    }
+
+    res.clearCookie("nexora.sid", {
+      path: "/",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+    });
+
+    return res.status(200).json({
+      message: "Logged out successfully.",
+    });
+  });
+}
+
+// csrf token
+
+export function getCsrfToken(req, res) {
+  res.set("Cache-Control", "no-store");
+
+  if (!req.session.csrfToken) {
+    req.session.csrfToken = randomBytes(32).toString("hex");
+  }
+
+  req.session.save((error) => {
+    if (error) {
+      console.error("CSRF token save failed:", error.name);
+
+      return res.status(500).json({
+        message: "Could not create security token.",
+      });
+    }
+
+    return res.status(200).json({
+      csrfToken: req.session.csrfToken,
+    });
   });
 }
