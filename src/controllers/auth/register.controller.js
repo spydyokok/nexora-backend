@@ -1,0 +1,85 @@
+import argon2 from "argon2";
+import validator from "validator";
+import User from "../../models/user.js";
+
+export async function register(req, res) {
+  const { name, email, password } = req.body ?? {};
+
+  if (
+    typeof name !== "string" ||
+    typeof email !== "string" ||
+    typeof password !== "string"
+  ) {
+    return res.status(400).json({
+      message: "Name, email and password are required.",
+    });
+  }
+
+
+  const cleanName = name.trim();
+  const cleanEmail = email.trim().toLowerCase();
+  const passwordLength = [...password].length;
+
+
+  if (cleanName.length < 2 || cleanName.length > 80) {
+    return res.status(400).json({
+      message: "Name must contain 2–80 characters.",
+    });
+  }
+
+  if (cleanEmail.length > 254 || !validator.isEmail(cleanEmail)) {
+    return res.status(400).json({
+      message: "Enter a valid email address.",
+    });
+  }
+
+  if (passwordLength < 15 || passwordLength > 128) {
+    return res.status(400).json({
+      message: "Password must contain 15–128 characters.",
+    });
+  }
+
+  try {
+    //// Wait for model initialization and automatic index creation, including the unique email index.
+    await User.init();
+
+    const existingUser = await User.exists({ email: cleanEmail });
+
+    if (existingUser) {
+      return res.status(409).json({
+        message: "Unable to register with these details.",
+      });
+    }
+
+    const passwordHash = await argon2.hash(password);
+
+    const user = await User.create({
+      name: cleanName,
+      email: cleanEmail,
+      passwordHash,
+    });
+
+
+    return res.status(201).json({
+      message: "Account created successfully.",
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        emailVerified: user.emailVerified,
+      },
+    });
+  } catch (error) {
+    if (error.code === 11000) {
+      return res.status(409).json({
+        message: "Unable to register with these details.",
+      });
+    }
+
+    console.error("Registration failed:", error.name);
+
+    return res.status(500).json({
+      message: "Could not create account. Please try again.",
+    });
+  }
+}

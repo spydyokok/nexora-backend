@@ -1,6 +1,10 @@
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";
-import { register, login, me, logout, getCsrfToken } from "../controllers/auth.controller.js";
+import { register } from "../controllers/auth/register.controller.js";
+import { login } from "../controllers/auth/login.controller.js";
+import { me } from "../controllers/auth/me.controller.js";
+import { logout } from "../controllers/auth/logout.controller.js";
+import { getCsrfToken } from "../controllers/auth/csrf.controller.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { verifyCsrf } from "../middleware/verifyCsrf.js";
 
