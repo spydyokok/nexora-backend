@@ -29,6 +29,23 @@ const userSchema = new mongoose.Schema(
             type: Boolean,
             default: false,
         },
+        emailOtpHash: {
+            type: String,
+            select: false,
+        },
+
+        emailOtpExpiresAt: {
+            type: Date,
+        },
+
+        emailOtpAttempts: {
+            type: Number,
+            default: 0,
+        },
+
+        emailOtpResendAfter: {
+            type: Date,
+        },
     },
     { timestamps: true }
 );
