@@ -46,6 +46,7 @@ export async function login(req, res) {
       });
     }
 
+
     const passwordMatches = await argon2.verify(
       user.passwordHash,
       password
@@ -54,6 +55,13 @@ export async function login(req, res) {
     if (!passwordMatches) {
       return res.status(401).json({
         message: "Email or password is incorrect.",
+      });
+    }
+
+    if (!user.emailVerified) {
+      return res.status(403).json({
+        message: "Please verify your email before logging in.",
+        code: "EMAIL_NOT_VERIFIED",
       });
     }
 

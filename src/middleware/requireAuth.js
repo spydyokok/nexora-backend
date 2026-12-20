@@ -17,6 +17,13 @@ export async function requireAuth(req, res, next) {
             });
         }
 
+        if (!user.emailVerified) {
+            return res.status(403).json({
+                message: "Please verify your email before continuing.",
+                code: "EMAIL_NOT_VERIFIED",
+            });
+        }
+
         req.user = user;
 
         // Pass control to the next middleware or route handler.ex (requireAuth,me) it passes to /me.

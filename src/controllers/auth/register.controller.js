@@ -1,6 +1,8 @@
 import argon2 from "argon2";
 import validator from "validator";
 import User from "../../models/user.js";
+import { createEmailOtp } from "../../utils/createEmailOtp.js";
+import { sendVerificationEmail } from "../../services/email.service.js";
 
 export async function register(req, res) {
   const { name, email, password } = req.body ?? {};
@@ -15,11 +17,9 @@ export async function register(req, res) {
     });
   }
 
-
   const cleanName = name.trim();
   const cleanEmail = email.trim().toLowerCase();
   const passwordLength = [...password].length;
-
 
   if (cleanName.length < 2 || cleanName.length > 80) {
     return res.status(400).json({
@@ -40,10 +40,12 @@ export async function register(req, res) {
   }
 
   try {
-    //// Wait for model initialization and automatic index creation, including the unique email index.
+    // Wait for model initialization and configured indexes.
     await User.init();
 
-    const existingUser = await User.exists({ email: cleanEmail });
+    const existingUser = await User.exists({
+      email: cleanEmail,
+    });
 
     if (existingUser) {
       return res.status(409).json({
@@ -52,16 +54,35 @@ export async function register(req, res) {
     }
 
     const passwordHash = await argon2.hash(password);
+    const { otp, fields } = await createEmailOtp();
 
     const user = await User.create({
       name: cleanName,
       email: cleanEmail,
       passwordHash,
+      ...fields,
     });
 
+    let verificationEmailSent = false;
+
+    try {
+      await sendVerificationEmail(user.email, otp);
+      verificationEmailSent = true;
+    } catch (error) {
+      // Log diagnostic fields without exposing credentials or the OTP.
+      console.error("Verification email failed:", {
+        name: error.name,
+        code: error.code,
+        command: error.command,
+      });
+    }
 
     return res.status(201).json({
-      message: "Account created successfully.",
+      message: verificationEmailSent
+        ? "Account created. Check your email for the verification code."
+        : "Account created, but the verification email could not be sent. Please request a new code.",
+      verificationRequired: true,
+      verificationEmailSent,
       user: {
         id: user.id,
         name: user.name,
@@ -76,7 +97,10 @@ export async function register(req, res) {
       });
     }
 
-    console.error("Registration failed:", error.name);
+    console.error("Registration failed:", {
+      name: error.name,
+      code: error.code,
+    });
 
     return res.status(500).json({
       message: "Could not create account. Please try again.",

@@ -7,6 +7,8 @@ import { logout } from "../controllers/auth/logout.controller.js";
 import { getCsrfToken } from "../controllers/auth/csrf.controller.js";
 import { requireAuth } from "../middleware/requireAuth.js";
 import { verifyCsrf } from "../middleware/verifyCsrf.js";
+import { verifyEmail } from "../controllers/auth/verifyEmail.controller.js";
+import { resendEmailOtp } from "../controllers/auth/resendEmailOtp.controller.js";
 
 const router = Router();
 
@@ -31,6 +33,40 @@ const loginLimiter = rateLimit({
         message: "Too many login attempts. Try again later.",
     },
 });
+
+const verifyEmailLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 20,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message: "Too many verification attempts. Try again later.",
+    },
+});
+
+router.post(
+    "/verify-email",
+    verifyEmailLimiter,
+    verifyCsrf,
+    verifyEmail
+);
+
+const resendOtpLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 3,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: {
+        message: "Too many resend requests. Try again later.",
+    },
+});
+
+router.post(
+    "/resend-otp",
+    resendOtpLimiter,
+    verifyCsrf,
+    resendEmailOtp
+);
 
 router.post("/login", loginLimiter, verifyCsrf, login);
 router.get("/me", requireAuth, me);
