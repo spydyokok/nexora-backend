@@ -23,8 +23,6 @@ export async function resendEmailOtp(req, res) {
     try {
         const { otp, fields } = await createEmailOtp();
 
-        // Replace the OTP only if the account is unverified
-        // and its resend cooldown has finished.
         const user = await User.findOneAndUpdate(
             {
                 email: cleanEmail,
@@ -38,23 +36,29 @@ export async function resendEmailOtp(req, res) {
                 $set: fields,
             },
             {
-                new: true,
+                returnDocument: "after",
             }
         );
+
+        // Temporary diagnostic log. Does not print the email or OTP.
+        console.log("OTP resend eligible:", Boolean(user));
 
         if (user) {
             try {
                 await sendVerificationEmail(user.email, otp);
+
+                console.log("OTP email send completed");
             } catch (error) {
                 console.error("Verification email failed:", {
                     name: error.name,
                     code: error.code,
                     command: error.command,
+                    responseCode: error.responseCode,
+                    smtpReply: error.response,
                 });
             }
         }
 
-        // Same response avoids revealing which emails have accounts.
         return res.status(202).json({
             message:
                 "If this email belongs to an unverified account and resend is available, a code will be sent. Check your inbox or try again after 60 seconds.",

@@ -24,7 +24,7 @@ function getTransporter() {
         requireTLS: port !== 465,
         auth: {
             user: SMTP_USER,
-            pass: SMTP_PASS,
+            pass: SMTP_PASS.replace(/\s+/g, ""),
         },
         connectionTimeout: 10000,
         socketTimeout: 20000,

@@ -40,7 +40,7 @@ export async function verifyEmail(req, res) {
                 $inc: { emailOtpAttempts: 1 },
             },
             {
-                new: true,
+                returnDocument: "after",
             }
         ).select("+emailOtpHash");
 
