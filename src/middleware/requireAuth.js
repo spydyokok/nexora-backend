@@ -1,4 +1,4 @@
-import User from "../models/user.js";
+import { findUserById } from "../repositories/user.repository.js";
 
 export async function requireAuth(req, res, next) {
 
@@ -9,7 +9,7 @@ export async function requireAuth(req, res, next) {
     }
 
     try {
-        const user = await User.findById(req.session.userId);
+        const user = await findUserById(req.session.userId);
 
         if (!user) {
             return res.status(401).json({

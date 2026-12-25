@@ -1,6 +1,6 @@
 import argon2 from "argon2";
 import validator from "validator";
-import User from "../../models/user.js";
+import { findUserForLogin } from "../../repositories/user.repository.js";
 import { randomBytes } from "node:crypto";
 
 export async function login(req, res) {
@@ -36,9 +36,7 @@ export async function login(req, res) {
 
 
   try {
-    const user = await User.findOne({
-      email: cleanEmail,
-    }).select("+passwordHash");
+    const user = await findUserForLogin(cleanEmail);
 
     if (!user) {
       return res.status(401).json({

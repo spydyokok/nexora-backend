@@ -1,6 +1,6 @@
 import argon2 from "argon2";
 import validator from "validator";
-import User from "../../models/user.js";
+import { emailExists, createUser } from "../../repositories/user.repository.js";
 import { createEmailOtp } from "../../utils/createEmailOtp.js";
 import { sendVerificationEmail } from "../../services/email.service.js";
 
@@ -40,12 +40,7 @@ export async function register(req, res) {
   }
 
   try {
-    // Wait for model initialization and configured indexes.
-    await User.init();
-
-    const existingUser = await User.exists({
-      email: cleanEmail,
-    });
+    const existingUser = await emailExists(cleanEmail);
 
     if (existingUser) {
       return res.status(409).json({
@@ -56,7 +51,7 @@ export async function register(req, res) {
     const passwordHash = await argon2.hash(password);
     const { otp, fields } = await createEmailOtp();
 
-    const user = await User.create({
+    const user = await createUser({
       name: cleanName,
       email: cleanEmail,
       passwordHash,
@@ -91,7 +86,7 @@ export async function register(req, res) {
       },
     });
   } catch (error) {
-    if (error.code === 11000) {
+    if (error.code === "23505") {
       return res.status(409).json({
         message: "Unable to register with these details.",
       });

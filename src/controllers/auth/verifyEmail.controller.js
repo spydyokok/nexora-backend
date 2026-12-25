@@ -1,6 +1,6 @@
 import argon2 from "argon2";
 import validator from "validator";
-import User from "../../models/user.js";
+import { claimOtpAttempt, consumeOtp } from "../../repositories/user.repository.js";
 
 export async function verifyEmail(req, res) {
     const { email, otp } = req.body ?? {};
@@ -27,22 +27,7 @@ export async function verifyEmail(req, res) {
     }
 
     try {
-        // Count the attempt only if the OTP is active and attempts remain.
-        const user = await User.findOneAndUpdate(
-            {
-                email: cleanEmail,
-                emailVerified: false,
-                emailOtpHash: { $exists: true },
-                emailOtpExpiresAt: { $gt: new Date() },
-                emailOtpAttempts: { $lt: 5 },
-            },
-            {
-                $inc: { emailOtpAttempts: 1 },
-            },
-            {
-                returnDocument: "after",
-            }
-        ).select("+emailOtpHash");
+        const user = await claimOtpAttempt(cleanEmail);
 
         if (!user) {
             return res.status(400).json({
@@ -58,29 +43,9 @@ export async function verifyEmail(req, res) {
             });
         }
 
-        // Verify and consume this exact OTP in one database update.
-        const result = await User.updateOne(
-            {
-                _id: user._id,
-                emailVerified: false,
-                emailOtpHash: user.emailOtpHash,
-                emailOtpExpiresAt: { $gt: new Date() },
-                emailOtpAttempts: { $lte: 5 },
-            },
-            {
-                $set: {
-                    emailVerified: true,
-                },
-                $unset: {
-                    emailOtpHash: "",
-                    emailOtpExpiresAt: "",
-                    emailOtpAttempts: "",
-                    emailOtpResendAfter: "",
-                },
-            }
-        );
+        const consumed = await consumeOtp(user.id, user.emailOtpHash);
 
-        if (result.modifiedCount !== 1) {
+        if (!consumed) {
             return res.status(400).json({
                 message: "Code is no longer valid. Please try again.",
             });

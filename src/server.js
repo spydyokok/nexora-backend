@@ -1,72 +1,38 @@
-import express from "express";
-import dotenv from "dotenv";
-import connectDB from "./config/db.js";
-import authRoutes from "./routes/auth.routes.js";
-import session from "express-session";
-import MongoStore from "connect-mongo";
+import "dotenv/config";
+import connectDB, { pool } from "./config/db.js";
+import { createApp } from "./app.js";
 
-dotenv.config();
-
-if (!process.env.SESSION_SECRET) {
-    throw new Error("SESSION_SECRET missing");
+try {
+  await connectDB();
+  const app = createApp();
+  const port = Number(process.env.PORT || 5000);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error("PORT must be between 1 and 65535.");
+  }
+  const server = app.listen(port, () => {
+    console.log(`Server running on http://localhost:${port}`);
+  });
+  server.on("error", async (error) => {
+    console.error("Server failed:", error.code || error.name);
+    await app.locals.sessionStore.close();
+    await pool.end();
+    process.exitCode = 1;
+  });
+  let stopping = false;
+  const stop = () => {
+    if (stopping) return;
+    stopping = true;
+    server.close(async () => {
+      await app.locals.sessionStore.close();
+      await pool.end();
+    });
+    setTimeout(() => process.exit(1), 10000).unref();
+  };
+  process.once("SIGINT", stop);
+  process.once("SIGTERM", stop);
+} catch (error) {
+  console.error("Startup failed:", error.code || error.message);
+  console.error("Check DATABASE_URL and run npm run db:migrate before starting.");
+  await pool.end();
+  process.exitCode = 1;
 }
-
-const app = express();
-
-app.use(express.json());
-
-
-// Its a middleware
-app.use(
-    session({
-        name: "nexora.sid",
-        secret: process.env.SESSION_SECRET,
-
-        resave: false,
-        saveUninitialized: false,
-        store: MongoStore.create({
-            mongoUrl: process.env.MONGODB_URI,
-            collectionName: "sessions",
-        }),
-
-        cookie: {
-            httpOnly: true,
-            secure: process.env.NODE_ENV === "production",
-            sameSite: "lax",
-            maxAge: 8 * 60 * 60 * 1000,
-        },
-    })
-);
-
-
-app.use("/api/auth", authRoutes);
-
-app.get("/api/health", (req, res) => {
-    res.json({ message: "Nexora backend is running" });
-});
-
-const PORT = process.env.PORT || 5000;
-
-async function startServer() {
-    try {
-        await connectDB();
-
-        app.listen(PORT, () => {
-            console.log(`Server running on http://localhost:${PORT}`);
-        });
-    } catch (error) {
-        if (error.message === "MONGODB_URI_MISSING") {
-            console.error("MONGODB_URI missing in .env.");
-        } else {
-            console.error(
-                "MongoDB connection failed:",
-                error.name,
-                error.code ?? ""
-            );
-        }
-
-        process.exit(1);
-    }
-}
-
-startServer();

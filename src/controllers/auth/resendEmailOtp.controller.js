@@ -1,5 +1,5 @@
 import validator from "validator";
-import User from "../../models/user.js";
+import { replaceOtpIfEligible } from "../../repositories/user.repository.js";
 import { createEmailOtp } from "../../utils/createEmailOtp.js";
 import { sendVerificationEmail } from "../../services/email.service.js";
 
@@ -23,38 +23,19 @@ export async function resendEmailOtp(req, res) {
     try {
         const { otp, fields } = await createEmailOtp();
 
-        const user = await User.findOneAndUpdate(
-            {
-                email: cleanEmail,
-                emailVerified: false,
-                $or: [
-                    { emailOtpResendAfter: null },
-                    { emailOtpResendAfter: { $lte: new Date() } },
-                ],
-            },
-            {
-                $set: fields,
-            },
-            {
-                returnDocument: "after",
-            }
-        );
-
-        // Temporary diagnostic log. Does not print the email or OTP.
-        console.log("OTP resend eligible:", Boolean(user));
+        const user = await replaceOtpIfEligible(cleanEmail, fields);
 
         if (user) {
             try {
                 await sendVerificationEmail(user.email, otp);
 
-                console.log("OTP email send completed");
+
             } catch (error) {
                 console.error("Verification email failed:", {
                     name: error.name,
                     code: error.code,
                     command: error.command,
                     responseCode: error.responseCode,
-                    smtpReply: error.response,
                 });
             }
         }
